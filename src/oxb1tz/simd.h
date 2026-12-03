@@ -142,31 +142,12 @@ oxb_inline oxb_vec4 oxb_vec4_exp2(oxb_vec4 x) {
 
 
 
-oxb_inline oxb_vec2 oxb_vec2_sqrt(oxb_vec2 x) {
-	oxb_vec2 out;
-#ifdef OXB_NEON
-#ifdef OXB_NEON_64
- out = vsqrt_f32(x);
-#else
- float32x2_t rsqrt = vrsqrte_f32(x);
- rsqrt = vmul_f32(vrsqrts_f32(vmul_f32(x, rsqrt), rsqrt), rsqrt);
- out = vmul_f32(x, rsqrt);
-#endif
-#else
- out._arr[0] = oxb_sqrt(oxb_vec2_getx(x));
- out._arr[1] = oxb_sqrt(oxb_vec2_gety(x));
-#endif
- return out;
-}
-
-
-
-
 oxb_inline oxb_vec4 oxb_vec4_rsqrt(oxb_vec4 x) {
 	oxb_vec4 out;
 #ifdef OXB_NEON
  float32x4_t rsqrt = vrsqrteq_f32(x);
 #ifndef __FAST_MATH__
+ rsqrt = vmulq_f32(vrsqrtsq_f32(vmulq_f32(x, rsqrt), rsqrt), rsqrt);
  rsqrt = vmulq_f32(vrsqrtsq_f32(vmulq_f32(x, rsqrt), rsqrt), rsqrt);
 #endif
  out = rsqrt;
@@ -275,8 +256,7 @@ typedef struct {
  oxb_vec4    _normal_lambda[2];
  oxb_vec4    _tangent_lambda[2];
  
- oxb_vec4    _static_friction;
- oxb_vec4    _dynamic_friction;
+ oxb_vec4    _friction;
  oxb_vec4    _velocity_x[2];
  oxb_vec4    _velocity_y[2];
  oxb_vec4    _omega[2];
@@ -373,17 +353,13 @@ oxb_inline void oxb_contact2d_solve4(oxb_manifold2d_batch4 *m, oxb_vec4 bias_coe
 
   j = oxb_vec4_mul(m->_mass_tangent[i], oxb_vec4_neg(vt));
 
-  oxb_vec4 dynamic_limit = oxb_vec4_mul(m->_dynamic_friction, m->_normal_lambda[i]);
-  oxb_vec4 static_limit = oxb_vec4_mul(m->_static_friction, m->_normal_lambda[i]);
+  oxb_vec4 friction_limit = oxb_vec4_mul(m->_friction, m->_normal_lambda[i]);
 
   oxb_vec4 prev_tangent = m->_tangent_lambda[i];
   oxb_vec4 target_tangent = oxb_vec4_add(prev_tangent, j);
   
-  oxb_mask4 switch_friction = oxb_mask4_fgt(oxb_vec4_abs(target_tangent), static_limit);
-
-  oxb_vec4 ta = oxb_vec4_min(oxb_vec4_max(target_tangent, oxb_vec4_neg(dynamic_limit)), dynamic_limit);
-  oxb_vec4 tb = target_tangent;
-  m->_tangent_lambda[i] = oxb_mask4_fselect(switch_friction, ta, tb);
+  m->_tangent_lambda[i] = oxb_vec4_min(oxb_vec4_max(target_tangent, oxb_vec4_neg(friction_limit)), friction_limit);
+  
   j = oxb_vec4_sub(m->_tangent_lambda[i], prev_tangent);
 
   {

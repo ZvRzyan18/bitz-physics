@@ -42,6 +42,7 @@ void oxb_container_release(oxb_container *oxb_restrict const c, const oxb_contai
 void oxb_container_reset(oxb_container *oxb_restrict const c);
 
 void oxb_container_insertionsort(oxb_container *oxb_restrict const c, bool (*should_swap)(void *a, void * b));
+void oxb_container_swapindex(oxb_container *oxb_restrict const c, const size_t a, const size_t b);
 
 
 oxb_inline void* oxb_container_get(oxb_container *oxb_restrict const c, const oxb_container_id id) {

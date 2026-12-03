@@ -9,7 +9,7 @@ const oxb_pool_id OXB_POOL_NULL_ID = {._val = OXB_ID_MAX};
  acquire O(1), it becomes O(n) when resizing
  release O(1)
  reset   O(1)
- 
+
 */
 oxb_cold oxb_noinline static void resize(oxb_pool *oxb_restrict const pool) {
  oxb_pool new_pool;
