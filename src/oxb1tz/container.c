@@ -190,16 +190,21 @@ oxb_container_id oxb_container_acquire(oxb_container *oxb_restrict const c) {
  and retrieve the id to the free list
 */
 void oxb_container_release(oxb_container *oxb_restrict const c, const oxb_container_id id) {
- /* catch overflow id */
- assert(id._val < c->_max_size);
 
  /* catch null */
  assert(!oxb_container_id_isnull(id));
+
+ /* catch overflow id */
+ assert(id._val < c->_forward_index);
+ assert(id._val < c->_max_size);
+
+ /* invalid */
  assert(!oxb_container_id_isnull(c->_id_to_index[id._val]));
  assert(!oxb_container_id_isnull(c->_index_to_id[c->_id_to_index[id._val]._val]));
 
  /* not allowed when empty */
  assert(c->_size != 0);
+ 
  
  
  const size_t current_index = c->_id_to_index[id._val]._val;
@@ -251,5 +256,15 @@ void oxb_container_insertionsort(oxb_container *oxb_restrict const c, bool (*sho
    j--;
   }
  }
+}
+
+void oxb_container_swapindex(oxb_container *oxb_restrict const c, const size_t a, const size_t b) {
+ memswap(c->_bytes + (a * c->_stride), c->_bytes + (b * c->_stride), c->_stride);
+
+ oxb_container_id a_id = c->_index_to_id[a];
+ oxb_container_id b_id = c->_index_to_id[b];
+
+ memswap(&c->_index_to_id[a], &c->_index_to_id[b], sizeof(oxb_container_id));
+ memswap(&c->_id_to_index[a_id._val], &c->_id_to_index[b_id._val], sizeof(oxb_container_id));
 }
 

@@ -8,7 +8,7 @@ typedef struct {
  oxb_handle _handle;
  void*      _obj;
  oxb_vec2   _velocity;
- oxb_vec2   _friction;
+ float      _friction;
  float      _omega;
  float      _inv_mass;
  float      _inv_inertia;
@@ -34,7 +34,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
   	 tmp[0]._inv_inertia = obj->_inv_rotational_inertia;
   	}
   	tmp[0]._restitution = obj->_restitution;
-  	tmp[0]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[0]._friction = obj->_friction;
   	tmp[0]._color = obj->_color_bits;
   }
   break;
@@ -66,7 +66,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
   	tmp[0]._velocity = oxb_vec2_load(obj->_velocity._arr);
   	tmp[0]._omega = obj->_omega;
 
-  	tmp[0]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[0]._friction = obj->_friction;
   	tmp[0]._color = obj->_color_bits;
   }
   break;
@@ -79,7 +79,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
   	tmp[0]._inv_mass = 0.0f;
   	tmp[0]._inv_inertia = 0.0f;
   	tmp[0]._restitution = obj->_restitution;
-  	tmp[0]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[0]._friction = obj->_friction;
   }
   break;
   default:
@@ -98,7 +98,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
    tmp[1]._inv_mass = obj->_inv_mass;
   	tmp[1]._inv_inertia = obj->_inv_rotational_inertia;
   	tmp[1]._restitution = obj->_restitution;
-  	tmp[1]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[1]._friction = obj->_friction;
   	tmp[1]._color = obj->_color_bits;
   }
   break;
@@ -130,7 +130,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
    tmp[1]._velocity = oxb_vec2_load(obj->_velocity._arr);
   	tmp[1]._omega = obj->_omega;
 
-   tmp[1]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[1]._friction = obj->_friction;
   	tmp[1]._color = obj->_color_bits;
   }
   break;
@@ -143,7 +143,7 @@ static void get_object_tmp(oxb_object_tmp *oxb_restrict const tmp, oxb_pool2d *o
   	tmp[1]._inv_mass = 0.0f;
   	tmp[1]._inv_inertia = 0.0f;
   	tmp[1]._restitution = obj->_restitution;
-  	tmp[1]._friction = oxb_vec2_load(obj->_friction._arr);
+  	tmp[1]._friction = obj->_friction;
   }
   break;
   default:
@@ -291,12 +291,13 @@ static void set_object_color_tmp(oxb_object_tmp *oxb_restrict const tmp) {
 
 
 
-bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, oxb_pool2d *oxb_restrict const pool) {
+bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, const oxb_solver2d_input *oxb_restrict const input) {
+ oxb_world2d *world = (oxb_world2d*)input->_ctx;
  bool sleeping = true;
  switch(m->_a._type) {
   case OXB_POOL2D_TYPE_DYNAMIC_2D:
   {
-  	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(pool, m->_a);
+  	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, m->_a);
    sleeping &= (obj->_flags & OXB_FLAG_SLEEP_2D) != 0;
   }
   break;
@@ -305,7 +306,7 @@ bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, oxb_poo
  switch(m->_b._type) {
   case OXB_POOL2D_TYPE_DYNAMIC_2D:
   {
-  	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(pool, m->_b);
+  	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, m->_b);
    sleeping &= (obj->_flags & OXB_FLAG_SLEEP_2D) != 0;
   }
   break;
@@ -317,7 +318,9 @@ bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, oxb_poo
  Projected Gauss Seidel algorithm solver
  with soft constraints
 */
-void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, oxb_pool2d *oxb_restrict const pool, const oxb_solver2d_input *oxb_restrict const input) {
+void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, const oxb_solver2d_input *oxb_restrict const input) {
+ oxb_world2d *world = (oxb_world2d*)input->_ctx;
+
  oxb_object_tmp obj[2];
  oxb_memory_set(obj, 0, sizeof(oxb_object_tmp) * 2);
  
@@ -325,9 +328,10 @@ void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, oxb_pool
  assert(!oxb_handle_isnull(m->_b));
  obj[0]._handle = m->_a;
  obj[1]._handle = m->_b;
- get_object_tmp(obj, pool, false);
+ get_object_tmp(obj, &world->_pool2d, false);
  
- if(oxb_solver2d_contact_sleeping(m, pool))
+ bool sleeping = oxb_solver2d_contact_sleeping(m, input);
+ if(sleeping)
   goto skip_solver;
  
  float inv_mass = obj[0]._inv_mass + obj[1]._inv_mass;
@@ -398,7 +402,7 @@ void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, oxb_pool
   -------------------------------------
   
   */
-  float x = impact_speed;
+  float x = impact_speed * 0.06f;
   contact->_bias = (impact_speed * e) * oxb_tanh(oxb_min(x, 0.0f));
  }
  
@@ -418,11 +422,15 @@ void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, oxb_pool
  m->_flags &= ~OXB_MANIFOLD2D_SOLO;
  m->_flags &= ~OXB_MANIFOLD2D_COLOR;
  uint32_t color_bit = 0;
- 
+/*
+ oxb_world2d *world = (oxb_world2d*)input->_ctx;
+*/
  if(color >= 32) {
   m->_flags |= OXB_MANIFOLD2D_SOLO;
   color_bit = 0;
+    
  } else {
+  
   m->_flags |= (uint8_t)(color & OXB_MANIFOLD2D_COLOR);
   color_bit = 1u << color;
   obj[0]._color |= color_bit;
@@ -432,15 +440,17 @@ void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, oxb_pool
 }
 
 
-void oxb_solver2d_contact_presolve(oxb_manifold2d *oxb_restrict const m, oxb_pool2d *oxb_restrict const pool, const oxb_solver2d_input *oxb_restrict const input) {
- (void)input;
+void oxb_solver2d_contact_presolve(oxb_manifold2d *oxb_restrict const m, const oxb_solver2d_input *oxb_restrict const input) {
+ oxb_world2d *world = (oxb_world2d*)input->_ctx;
 
+ m->_flags &= ~OXB_MANIFOLD2D_QUERIED;
+ 
  oxb_object_tmp obj[2];
  oxb_memory_set(obj, 0, sizeof(oxb_object_tmp) * 2);
 
  obj[0]._handle = m->_a;
  obj[1]._handle = m->_b;
- get_object_tmp(obj, pool, true);
+ get_object_tmp(obj, &world->_pool2d, true);
 
 
  for(uint8_t i = 0; i < m->_contact_count; i++) {
@@ -474,9 +484,7 @@ static void oxb_solver2d_contact_solve(oxb_manifold2d *oxb_restrict const m, oxb
  obj[1]._handle = m->_b;
  get_object_tmp(obj, pool, true);
   
- oxb_vec2 friction = oxb_vec2_sqrt(oxb_vec2_mul(obj[0]._friction, obj[1]._friction));
- float static_friction = oxb_vec2_getx(friction);
- float dynamic_friction = oxb_vec2_gety(friction);
+ float friction = oxb_sqrt(obj[0]._friction * obj[1]._friction);
  
  for(uint8_t i = 0; i < m->_contact_count; i++) {
  	oxb_contact2d *const contact = m->_contacts + i;
@@ -553,18 +561,12 @@ static void oxb_solver2d_contact_solve(oxb_manifold2d *oxb_restrict const m, oxb
   
  	j = contact->_mass_tangent * -vt;
 
-  float dynamic_limit = dynamic_friction * contact->_normal_lambda;
-  float static_limit = static_friction * contact->_normal_lambda;
+  float friction_limit = friction * contact->_normal_lambda;
   {
    float prev_tangent = contact->_tangent_lambda;
    float target_tangent = prev_tangent + j;
 
-   if(oxb_abs(target_tangent) > static_limit) {
-    contact->_tangent_lambda = oxb_min(oxb_max(target_tangent, -dynamic_limit), dynamic_limit);
-   } else {
-    contact->_tangent_lambda = target_tangent;
-   }
-   
+   contact->_tangent_lambda = oxb_min(oxb_max(target_tangent, -friction_limit), friction_limit);
    j = contact->_tangent_lambda - prev_tangent;
   }
 
@@ -591,12 +593,8 @@ static void oxb_solver2d_contact_solve4(oxb_manifold2d *oxb_restrict const m[4],
   obj[i][1]._handle = m[i]->_b;
   get_object_tmp(obj[i], pool, true);
 
-  oxb_vec2 friction = oxb_vec2_sqrt(oxb_vec2_mul(obj[i][0]._friction, obj[i][1]._friction));
-  float static_friction = oxb_vec2_getx(friction);
-  float dynamic_friction = oxb_vec2_gety(friction);
-
-  batch._static_friction = oxb_vec4_set(batch._static_friction, i, static_friction);
-  batch._dynamic_friction = oxb_vec4_set(batch._dynamic_friction, i, dynamic_friction);
+  float friction = oxb_sqrt(obj[i][0]._friction * obj[i][1]._friction);
+  batch._friction = oxb_vec4_set(batch._friction, i, friction);
 
   batch._velocity_x[0] = oxb_vec4_set(batch._velocity_x[0], i, oxb_vec2_getx(obj[i][0]._velocity));
   batch._velocity_y[0] = oxb_vec4_set(batch._velocity_y[0], i, oxb_vec2_gety(obj[i][0]._velocity));
@@ -659,65 +657,44 @@ static void oxb_solver2d_contact_solve4(oxb_manifold2d *oxb_restrict const m[4],
 
 
 
-/*
- it iterates through the array of oxb_contacthash2d_node's id
-*/
 void oxb_solver2d_contact_presolve_iterate(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input) {
  oxb_world2d *world = input->_ctx;
  size_t i = begin;
- oxb_container_id *current_id = (oxb_container_id*)ptr;
+ oxb_contacthash2d_node *nodes = (oxb_contacthash2d_node*)ptr;
 
  for(; (i + 8) <= end; i += 8) {
-  oxb_contacthash2d_node *node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-  
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 1]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 2]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 3]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 4]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 5]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 6]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
-  
-  node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 7]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 0]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 1]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 2]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 3]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 4]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 5]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 6]._manifold, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i + 7]._manifold, &world->_input);
  }
 
  for(; i < end; i++) {
-  oxb_contacthash2d_node *node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i]);
-  oxb_solver2d_contact_presolve(&node->_manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_presolve(&nodes[i]._manifold, &world->_input);
  }
 }
 
-
-
 void oxb_solver2d_contact_solve_iterate(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input) {
  oxb_world2d *world = input->_ctx;
- oxb_container_id *current_id = (oxb_container_id*)ptr;
+ oxb_contacthash2d_node *nodes = (oxb_contacthash2d_node*)ptr;
 
  size_t i = begin;
  for(; (i + 4) <= end; i += 4) {
   oxb_manifold2d *manifolds[4];
-  manifolds[0] = &((oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i]))->_manifold;
-  manifolds[1] = &((oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 1]))->_manifold;
-  manifolds[2] = &((oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 2]))->_manifold;
-  manifolds[3] = &((oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i + 3]))->_manifold;
+  manifolds[0] = &nodes[i + 0]._manifold;
+  manifolds[1] = &nodes[i + 1]._manifold;
+  manifolds[2] = &nodes[i + 2]._manifold;
+  manifolds[3] = &nodes[i + 3]._manifold;
   oxb_solver2d_contact_solve4(manifolds, &world->_pool2d, &world->_input);
  }
  for(; i < end; i++) {
-  oxb_contacthash2d_node *node = (oxb_contacthash2d_node*)oxb_container_get(&world->_contacts._pool, current_id[i]);
-  oxb_solver2d_contact_solve(&node->_manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i]._manifold, &world->_pool2d, &world->_input);
  }
 }
+
 
 

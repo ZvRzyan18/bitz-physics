@@ -53,8 +53,7 @@ void oxb_dynamic2d_init(oxb_dynamic2d *oxb_restrict const body, const oxb_object
  oxb_vec2 damping = OXB_VEC2_INIT(info->_type._dynamic_body._linear_damping, info->_type._dynamic_body._angular_damping);
  oxb_vec2_store(body->_damping._arr, oxb_vec2_log2(damping));
  
- body->_friction._arr[0] = info->_type._dynamic_body._static_friction;
- body->_friction._arr[1] = info->_type._dynamic_body._dynamic_friction; 
+ body->_friction = info->_type._dynamic_body._friction;
  body->_restitution = info->_type._dynamic_body._restitution;
 
  body->_flags = (uint16_t)info->_flags & (OXB_SHAPE_MASK_2D | OXB_FLAG_MASK_2D);
@@ -96,9 +95,10 @@ void oxb_dynamic2d_init(oxb_dynamic2d *oxb_restrict const body, const oxb_object
 void oxb_dynamic2d_integrate(oxb_dynamic2d *oxb_restrict const body, void *w, const float dt) {
  oxb_world2d *world = (oxb_world2d*)w;
  body->_color_bits = 0;
+ /*
  if(body->_flags & OXB_FLAG_SLEEP_2D)
   return;
- 
+ */
  oxb_vec2 dt_vec = oxb_vec2_splat(dt);
  oxb_vec2 position = oxb_vec2_load(body->_position._arr);
  oxb_complex rotation = oxb_vec2_load(body->_rotation._arr);
@@ -177,8 +177,10 @@ void oxb_dynamic2d_integrate4(oxb_dynamic2d *oxb_restrict const body, void *w, c
  oxb_integrate2d_dynamic4(&batch, world->_gravity, oxb_vec4_splat(dt), world->_max_omega);
   
  for(size_t i = 0; i < 4; i++) {
+ /*
   if(body[i]._flags & OXB_FLAG_SLEEP_2D)
    continue;
+  */
   body[i]._position._arr[0] = oxb_vec4_get(batch._position_x, i);
   body[i]._position._arr[1] = oxb_vec4_get(batch._position_y, i);
 
@@ -241,15 +243,17 @@ void oxb_dynamic2d_updaterest(oxb_dynamic2d *oxb_restrict const body, void *w, c
 
 void oxb_dynamic2d_updatesleep(oxb_dynamic2d *oxb_restrict const body, void *w) {
  oxb_world2d *world = (oxb_world2d*)w;
- if(oxb_pool_id_isnull(body->_island_id)) {
-  bool resting = (body->_flags & OXB_FLAG_REST_2D) != 0;
-  body->_island_id = oxb_island2d_acquire(&world->_island, resting);
- } else {
-  if(oxb_island2d_sleeping(&world->_island, body->_island_id)) {
-   body->_flags |= OXB_FLAG_SLEEP_2D;
-  } else {
-   body->_flags &= ~OXB_FLAG_SLEEP_2D;
+ assert(!oxb_pool_id_isnull(body->_island_id));
+ if(oxb_island2d_sleeping(&world->_island, body->_island_id)) {
+  if((body->_flags & OXB_FLAG_SLEEP_2D) == 0) {
+   world->_trigger_partition = true;
   }
+  body->_flags |= OXB_FLAG_SLEEP_2D;
+ } else {
+  if((body->_flags & OXB_FLAG_SLEEP_2D) != 0) {
+   world->_trigger_partition = true;
+  }
+  body->_flags &= ~OXB_FLAG_SLEEP_2D;
  }
 }
 
@@ -269,6 +273,8 @@ void oxb_dynamic2d_wake(oxb_dynamic2d *oxb_restrict const body, void *w) {
   oxb_container_id group_id = oxb_island2d_groupid(&world->_island, body->_island_id);
   oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
   group->_sleeping = false;
+  
+  world->_trigger_partition = true;
  }
 }
 
@@ -282,6 +288,8 @@ void oxb_dynamic2d_forcewake(oxb_dynamic2d *oxb_restrict const body, void *w) {
  oxb_container_id group_id = oxb_island2d_groupid(&world->_island, body->_island_id);
  oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
  group->_sleeping = false;
+
+ world->_trigger_partition = true;
 }
 
 
@@ -327,8 +335,7 @@ void oxb_kinematic2d_init(oxb_kinematic2d *oxb_restrict const body, const oxb_ob
 
  oxb_vec2_store(body->_up_direction._arr, info->_type._kinematic_body._up_direction);
 
- body->_friction._arr[0] = info->_type._kinematic_body._static_friction;
- body->_friction._arr[1] = info->_type._kinematic_body._dynamic_friction; 
+ body->_friction = info->_type._kinematic_body._friction;
  body->_restitution = info->_type._kinematic_body._restitution;
 
  
@@ -428,8 +435,7 @@ void oxb_static2d_init(oxb_static2d *oxb_restrict const body, const oxb_object2d
  oxb_vec2_store(body->_position._arr, info->_type._static_body._position);
  oxb_vec2_store(body->_rotation._arr, info->_type._static_body._rotation);
  
- body->_friction._arr[0] = info->_type._static_body._static_friction;
- body->_friction._arr[1] = info->_type._static_body._dynamic_friction; 
+ body->_friction = info->_type._static_body._friction;
  body->_restitution = info->_type._static_body._restitution;
 
  body->_flags = info->_flags & OXB_SHAPE_MASK_2D;

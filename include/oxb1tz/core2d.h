@@ -117,8 +117,7 @@ typedef struct {
    float       _linear_damping;
    float       _angular_damping;
    float       _restitution;
-   float       _static_friction;
-   float       _dynamic_friction;
+   float       _friction;
   } _dynamic_body;
 
   struct {
@@ -132,8 +131,7 @@ typedef struct {
    float       _linear_damping;
    float       _angular_damping;
    float       _restitution;
-   float       _static_friction;
-   float       _dynamic_friction;
+   float       _friction;
    uint8_t     _priority;
   } _kinematic_body;
 
@@ -143,8 +141,7 @@ typedef struct {
    oxb_complex _rotation;
    
    float       _restitution;
-   float       _static_friction;
-   float       _dynamic_friction;
+   float       _friction;
   } _static_body;
 
 
