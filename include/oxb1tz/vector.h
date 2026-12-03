@@ -228,10 +228,7 @@ oxb_inline oxb_vec2 oxb_vec2_fma(const oxb_vec2 a, const oxb_vec2 b, const oxb_v
  /* vfma(64-bit),,, vmla(32-bit) */
  return oxb_neon_fma(c, a, b);
 #else
- oxb_vec2 out;
- out._arr[0] = oxb_vec2_getx(a) * oxb_vec2_getx(b) + oxb_vec2_getx(c);
- out._arr[1] = oxb_vec2_gety(a) * oxb_vec2_gety(b) + oxb_vec2_gety(c);
- return out;
+ return oxb_vec2_add(oxb_vec2_mul(a, b), c);
 #endif
 }
 

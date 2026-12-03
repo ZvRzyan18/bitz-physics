@@ -169,7 +169,7 @@ oxb_inline float oxb_rsqrt(const float x) {
 #ifdef __FAST_MATH__
  /* my device has ≈0.2% max error */
  float o;
- __asm__(
+ __asm__ volatile (
   "frsqrte %s0, %s1"
   : "=w"(o)
   : "w"(x)
@@ -177,7 +177,7 @@ oxb_inline float oxb_rsqrt(const float x) {
  return o;
 #else
  float mx, mm, l;
-  __asm__(
+  __asm__ volatile (
   "frsqrte %s0, %s3 \n"
   "fmul    %s1, %s0, %s0 \n"
   "frsqrts %s2, %s3, %s1 \n"
