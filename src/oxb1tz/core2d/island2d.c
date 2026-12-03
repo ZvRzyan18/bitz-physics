@@ -17,7 +17,7 @@ void oxb_island2d_destroy(oxb_island2d *oxb_restrict const island) {
 }
 
 
-oxb_pool_id oxb_island2d_acquire(oxb_island2d *oxb_restrict const island, const bool resting) {
+oxb_pool_id oxb_island2d_acquire(oxb_island2d *oxb_restrict const island, const bool resting, const oxb_handle obj_handle) {
  oxb_pool_id id = oxb_pool_acquire(&island->_node_pool);
  oxb_island2d_node *node = oxb_pool_get(&island->_node_pool, id);
 
@@ -31,6 +31,10 @@ oxb_pool_id oxb_island2d_acquire(oxb_island2d *oxb_restrict const island, const 
  node->_allocation = id;
  node->_leader = id;
  node->_island = island_id;
+ /* circular link list */
+ node->_prev = id;
+ node->_next = id;
+ node->_object = obj_handle;
  return id;
 }
 
@@ -79,6 +83,7 @@ oxb_pool_id oxb_island2d_find(oxb_island2d *oxb_restrict const island, const oxb
  }
 }
 
+
 void oxb_island2d_merge(oxb_island2d *oxb_restrict const island, const oxb_pool_id a, const oxb_pool_id b) {
  oxb_pool_id ha = oxb_island2d_find(island, a);
  oxb_pool_id hb = oxb_island2d_find(island, b);
@@ -105,8 +110,32 @@ void oxb_island2d_merge(oxb_island2d *oxb_restrict const island, const oxb_pool_
   group_a->_member_count += group_b->_member_count;
   oxb_container_release(&island->_group_container, group_b->_allocation);
  }
-}
+ /* circular link list */
+ oxb_island2d_node *obj_a = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, a);
+ oxb_island2d_node *obj_b = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, b);
 
+ oxb_island2d_node *prev_a = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, obj_a->_prev);
+ oxb_island2d_node *prev_b = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, obj_b->_prev);
+
+ prev_a->_next = b;
+ obj_b->_prev = prev_a->_allocation;
+
+ prev_b->_next = a;
+ obj_a->_prev = prev_b->_allocation;
+}
+/*
+void oxb_island2d_unlink(oxb_island2d *oxb_restrict const island, const oxb_pool_id id) {
+ oxb_island2d_node *node = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, id);
+ oxb_island2d_node *prev = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, node->_prev);
+ oxb_island2d_node *next = (oxb_island2d_node*)oxb_pool_get(&island->_node_pool, node->_next);
+
+ prev->_next = node->_next;
+ next->_prev = node->_prev;
+
+ node->_prev = node->_allocation;
+ node->_next = node->_allocation;
+}
+*/
 
 void oxb_island2d_reset(oxb_island2d *oxb_restrict const island) {
  oxb_pool_reset(&island->_node_pool);

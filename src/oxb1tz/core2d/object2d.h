@@ -38,7 +38,6 @@ typedef struct {
  oxb_packedv2f     _rotation;
  oxb_packedv2f     _velocity;
  oxb_packedv2f     _damping;
- oxb_packedv2f     _friction;
  oxb_handle        _allocation;
  oxb_pool_id       _bvh_id;
  oxb_pool_id       _island_id;
@@ -47,6 +46,7 @@ typedef struct {
  float             _inv_mass;
  float             _inv_rotational_inertia;
  float             _restitution;
+ float             _friction;
  float             _resting_time;
  uint16_t          _flags;
 } oxb_dynamic2d;
@@ -59,12 +59,12 @@ typedef struct {
  oxb_packedv2f     _rotation;
  oxb_packedv2f     _velocity;
  oxb_packedv2f     _damping;
- oxb_packedv2f     _friction;
  oxb_packedv2f     _up_direction;
  oxb_handle        _allocation;
  oxb_pool_id       _bvh_id;
  float             _omega;
  float             _restitution;
+ float             _friction;
  uint32_t          _color_bits;
  uint16_t          _flags;
  uint8_t           _priority;
@@ -76,10 +76,10 @@ typedef struct {
  oxb_aabb2d        _aabb;
  oxb_packedv2f     _position;
  oxb_packedv2f     _rotation;
- oxb_packedv2f     _friction;
  oxb_handle        _allocation;
  oxb_pool_id       _bvh_id;
  float             _restitution;
+ float             _friction;
  uint8_t           _flags;
 } oxb_static2d;
 

@@ -19,8 +19,6 @@ struct oxb_world2d {
  oxb_island2d       _island;
   
  oxb_vec2           _gravity;
- /* collection of active independent batch */
- oxb_queue          _color_group[33];
 
  oxb_core2d_enqueue _worker_enqueue;
  oxb_core2d_isfinished _worker_finished;
@@ -33,6 +31,14 @@ struct oxb_world2d {
  float              _rest_time_threshold;
  float              _max_omega;
  
+ /* active / non-active tracker */
+ size_t             _dynamic_active_size;
+ size_t             _dynamic_sleeping_size;
+ bool               _trigger_partition;
+
+ size_t             _manifold_partition[35];
+ bool               _manifold_stale;
+
  uint8_t            _substeps;
  uint8_t            _island_frame;
 };

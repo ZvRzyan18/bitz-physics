@@ -47,8 +47,10 @@ oxb_handle oxb_pool2d_acquire(oxb_pool2d *oxb_restrict const pool, const oxb_obj
   	oxb_dynamic2d *dynamic_body = (oxb_dynamic2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_DYNAMIC_2D], container_id);
   	oxb_dynamic2d_init(dynamic_body, info);
   	dynamic_body->_allocation = handle;
+  	dynamic_body->_island_id = oxb_island2d_acquire(&world->_island, false, dynamic_body->_allocation);
 
   	dynamic_body->_bvh_id = oxb_bvh2d_insert(bvh, dynamic_body->_aabb, handle);
+   world->_trigger_partition = true;
   }
   break;
   case OXB_POOL2D_TYPE_KINEMATIC_2D:
@@ -112,8 +114,8 @@ void oxb_pool2d_release(oxb_pool2d *oxb_restrict const pool, const oxb_handle id
      oxb_contacthash2d_remove(&world->_contacts, node);
     } else
     i++;
-  }
- 
+   }
+   world->_trigger_partition = true;
   }
   break;
   case OXB_POOL2D_TYPE_KINEMATIC_2D:
@@ -173,6 +175,7 @@ void oxb_pool2d_release(oxb_pool2d *oxb_restrict const pool, const oxb_handle id
    assert(0);
    oxb_unreachable();
  }
+ world->_island_frame = 0;
  oxb_container_release(&pool->_containers[id._type], container_id);
 }
 

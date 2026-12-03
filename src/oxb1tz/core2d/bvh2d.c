@@ -811,7 +811,7 @@ static oxb_pool_id build_top_down_recursive(oxb_bvh2d *const bvh, oxb_pool_id *l
  
  oxb_vec2 centroid_min = oxb_vec2_splat(oxb_inf());
  oxb_vec2 centroid_max = oxb_vec2_splat(-oxb_inf());
-
+ 
  for(size_t i = 0; i < count; ++i) {
   oxb_bvh2d_node *leaf = (oxb_bvh2d_node*)oxb_pool_get(&bvh->_pool, leafs[i]);
   float center_x = (leaf->_aabb._min._arr[0] + leaf->_aabb._max._arr[0]) * 0.5f;
@@ -862,7 +862,6 @@ static oxb_pool_id build_top_down_recursive(oxb_bvh2d *const bvh, oxb_pool_id *l
  parent->_aabb = combine(left_node->_aabb, right_node->_aabb);
  return parent_id;
 }
-
 
 
 
