@@ -64,7 +64,8 @@ typedef struct {
  } _bvh2d;
  
  struct {
-  size_t _buckets_reserve;
+  size_t _manifold_buckets_reserve;
+  size_t _sensor_buckets_reserve;
  } _contacthash2d;
  
  oxb_allocator _allocator;
@@ -103,6 +104,7 @@ typedef union {
 
 
 typedef struct {
+ uint64_t    _user_data;
  uint32_t    _flags;
  union {
   
@@ -146,6 +148,12 @@ typedef struct {
 
 
   struct {
+   oxb_shape2d _shape;
+   oxb_vec2    _position;
+   oxb_complex _rotation;
+  } _sensor;
+
+  struct {
    oxb_vec2   _anchor;
    oxb_vec2   _point;
    oxb_handle _object;
@@ -160,6 +168,7 @@ typedef struct {
 
 
 typedef struct {
+ uint64_t _user_data;
  union {
   struct {
    oxb_vec2    _position;
@@ -207,7 +216,6 @@ void oxb_world2d_destroy(oxb_world2d *oxb_restrict const world);
 oxb_pool2d* oxb_world2d_getpool2d(oxb_world2d *oxb_restrict const world);
 oxb_handle oxb_world2d_querypoint(oxb_world2d *oxb_restrict const world, oxb_vec2 point);
 void oxb_world2d_step(oxb_world2d *oxb_restrict const world, const float dt);
-
 
 oxb_handle oxb_pool2d_acquire(oxb_pool2d *oxb_restrict const pool, const oxb_object2d_info *oxb_restrict const info);
 void oxb_pool2d_release(oxb_pool2d *oxb_restrict const pool, const oxb_handle id);
