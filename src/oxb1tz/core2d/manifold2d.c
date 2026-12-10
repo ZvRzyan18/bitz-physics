@@ -277,7 +277,6 @@ bool oxb_manifold2d_box_vs_box(oxb_manifold2d *oxb_restrict const out, const oxb
 
  /* sensor collision, no need manifold creation. */
  if(a->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D || b->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D) {
-  out->_flags |= OXB_MANIFOLD2D_SENSOR;
   return true;
  }
  
@@ -439,7 +438,6 @@ bool oxb_manifold2d_box_vs_circle(oxb_manifold2d *oxb_restrict const out, const 
   return false;
  /* sensor collision, no need manifold creation. */
  if(a->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D || b->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D) {
-  out->_flags |= OXB_MANIFOLD2D_SENSOR;
   return true;
  }
  
@@ -582,7 +580,6 @@ bool oxb_manifold2d_circle_vs_circle(oxb_manifold2d *oxb_restrict const out, con
 
  /* sensor collision, no need manifold creation. */
  if(a->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D || b->_allocation._type == OXB_POOL2D_TYPE_SENSOR_2D) {
-  out->_flags |= OXB_MANIFOLD2D_SENSOR;
   return true;
  }
  

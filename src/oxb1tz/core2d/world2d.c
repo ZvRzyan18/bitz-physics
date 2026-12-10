@@ -13,6 +13,9 @@ static size_t get_manifold_bucket(oxb_contacthash2d_node *oxb_restrict const nod
   world->_manifold_stale = true;
   return 34;
  }
+ /*
+  NOTE : never use bit flag, it must be updated
+ */
  if(oxb_solver2d_contact_sleeping(&node->_manifold, &world->_input))
   return 33;
  if(node->_manifold._flags & OXB_MANIFOLD2D_SOLO)
@@ -28,11 +31,63 @@ static void manifold_partition(oxb_world2d *oxb_restrict const world) {
  oxb_contacthash2d_node *nodes = (oxb_contacthash2d_node*)world->_contacts._pool._bytes;
 
  size_t n = world->_contacts._pool._size;
-
-
+ 
+ /*
+  if i use pre counted that would cause an invalideted bug
+  like if the manifold is flagged as sleeping and then the same island member accidentally 
+  wakes up, then the previous sleeping manifold contains invalidated flag.
+  
+  no choice. it has to be counted linearly here.
+ */
  oxb_memory_set(world->_manifold_partition, 0, sizeof(size_t) * 35);
- for(size_t i = 0; i < n; i++) {
-  world->_manifold_partition[get_manifold_bucket(&nodes[i], world)]++;
+ {
+ 	size_t i = 0;
+ 	for(; (i + 16) <= n; i += 16) {
+ 	 size_t id0 = get_manifold_bucket(&nodes[i + 0], world);
+ 	 size_t id1 = get_manifold_bucket(&nodes[i + 1], world);
+ 	 size_t id2 = get_manifold_bucket(&nodes[i + 2], world);
+ 	 size_t id3 = get_manifold_bucket(&nodes[i + 3], world);
+
+ 	 size_t id4 = get_manifold_bucket(&nodes[i + 4], world);
+ 	 size_t id5 = get_manifold_bucket(&nodes[i + 5], world);
+ 	 size_t id6 = get_manifold_bucket(&nodes[i + 6], world);
+ 	 size_t id7 = get_manifold_bucket(&nodes[i + 7], world);
+
+ 	 size_t id8 = get_manifold_bucket(&nodes[i + 8], world);
+ 	 size_t id9 = get_manifold_bucket(&nodes[i + 9], world);
+ 	 size_t id10 = get_manifold_bucket(&nodes[i + 10], world);
+ 	 size_t id11 = get_manifold_bucket(&nodes[i + 11], world);
+ 	 
+ 	 size_t id12 = get_manifold_bucket(&nodes[i + 12], world);
+ 	 size_t id13 = get_manifold_bucket(&nodes[i + 13], world);
+ 	 size_t id14 = get_manifold_bucket(&nodes[i + 14], world);
+ 	 size_t id15 = get_manifold_bucket(&nodes[i + 15], world);
+
+ 	 oxb_compiler_memory_barrier();
+ 	 
+   world->_manifold_partition[id0]++;
+   world->_manifold_partition[id1]++;
+   world->_manifold_partition[id2]++;
+   world->_manifold_partition[id3]++;
+
+   world->_manifold_partition[id4]++;
+   world->_manifold_partition[id5]++;
+   world->_manifold_partition[id6]++;
+   world->_manifold_partition[id7]++;
+
+   world->_manifold_partition[id8]++;
+   world->_manifold_partition[id9]++;
+   world->_manifold_partition[id10]++;
+   world->_manifold_partition[id11]++;
+
+   world->_manifold_partition[id12]++;
+   world->_manifold_partition[id13]++;
+   world->_manifold_partition[id14]++;
+   world->_manifold_partition[id15]++;
+ 	}
+  for(; i < n; i++) {
+   world->_manifold_partition[get_manifold_bucket(&nodes[i], world)]++;
+  }
  }
 
 
@@ -90,96 +145,149 @@ oxb_noinline static void broadphase_query(oxb_handle ha, oxb_handle hb, void *w)
  /* skip : static vs static */
  const bool a_static = ha._type == OXB_POOL2D_TYPE_STATIC_2D;
  const bool b_static = hb._type == OXB_POOL2D_TYPE_STATIC_2D;
+ const bool a_sensor = ha._type == OXB_POOL2D_TYPE_SENSOR_2D;
+ const bool b_sensor = hb._type == OXB_POOL2D_TYPE_SENSOR_2D;
+
  if(a_static && b_static)
   return;
-
- oxb_collider2d a, b;
- oxb_pool2d_collider(&world->_pool2d, &a, ha);
- oxb_pool2d_collider(&world->_pool2d, &b, hb);
- /* early rejection */
- if((a._aabb._max._arr[0] < b._aabb._min._arr[0] || a._aabb._min._arr[0] > b._aabb._max._arr[0] || a._aabb._max._arr[1] < b._aabb._min._arr[1] || a._aabb._min._arr[1] > b._aabb._max._arr[1]))
-  return;
-
- 
- oxb_contacthash2d_node *node = oxb_contacthash2d_get(&world->_contacts, ha, hb);
- 
- /* skip duplicates */
- if(node != NULL) {
-  if(node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) {
-   return;
-  }
- }
-
-
- bool reset_frame = world->_island_frame == 0;
- bool both_dynamic = ha._type == hb._type && ha._type == OXB_POOL2D_TYPE_DYNAMIC_2D;
-
- oxb_dynamic2d *obj_a = NULL;
- oxb_dynamic2d *obj_b = NULL;
-
- if(both_dynamic) {
-  obj_a = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, ha);
-  obj_b = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, hb);
-  if((obj_a->_flags & OXB_FLAG_SLEEP_2D) && (obj_b->_flags & OXB_FLAG_SLEEP_2D) && !reset_frame && node != NULL) {
-   oxb_pool_id a_island_id = oxb_island2d_find(&world->_island, obj_a->_island_id);
-   oxb_pool_id b_island_id = oxb_island2d_find(&world->_island, obj_b->_island_id);
   
-   bool is_equal_island = oxb_pool_id_isequal(a_island_id, b_island_id);
+ if(a_sensor || b_sensor) {
+  if(a_sensor && b_sensor)
+   return;
+   
+  oxb_collider2d a, b;
+  oxb_pool2d_collider(&world->_pool2d, &a, ha);
+  oxb_pool2d_collider(&world->_pool2d, &b, hb);
+  /* early rejection */
+  if((a._aabb._max._arr[0] < b._aabb._min._arr[0] || a._aabb._min._arr[0] > b._aabb._max._arr[0] || a._aabb._max._arr[1] < b._aabb._min._arr[1] || a._aabb._min._arr[1] > b._aabb._max._arr[1]))
+   return;
 
-   if(is_equal_island && oxb_island2d_sleeping(&world->_island, a_island_id)) {
-    node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
-    oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
+  oxb_sensorhash2d_node *node = oxb_sensorhash2d_get(&world->_sensor_events, ha, hb);
+  
+  if(node != NULL) {
+   if(node->_event._queried) 
+    return;
+  }
+  oxb_manifold2d m;
+  oxb_memory_set(&m, 0x00, sizeof(oxb_manifold2d));
+
+  bool result = oxb_manifold2d_object_vs_object[a._flags][b._flags](&m, &a, &b);
+  if(!result)
+   return;
+  
+  if(node == NULL) {
+   node->_event._queried = true;
+   node->_event._a = ha;
+   node->_event._b = hb;
+  } else {
+   oxb_sensorevent2d sensor_event;
+   sensor_event._queried = true;
+   sensor_event._a = ha;
+   sensor_event._b = hb;
+   oxb_sensorhash2d_insert(&world->_sensor_events, &sensor_event);
+  }
+
+ } else { /* non sensor */
+
+  oxb_collider2d a, b;
+  oxb_pool2d_collider(&world->_pool2d, &a, ha);
+  oxb_pool2d_collider(&world->_pool2d, &b, hb);
+  /* early rejection */
+ if((a._aabb._max._arr[0] < b._aabb._min._arr[0] || a._aabb._min._arr[0] > b._aabb._max._arr[0] || a._aabb._max._arr[1] < b._aabb._min._arr[1] || a._aabb._min._arr[1] > b._aabb._max._arr[1]))
+   return;
+
+ 
+  oxb_contacthash2d_node *node = oxb_contacthash2d_get(&world->_contacts, ha, hb);
+ 
+  /* skip duplicates */
+  if(node != NULL) {
+   if(node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) {
     return;
    }
   }
- } else if(node != NULL) {
- 	if(oxb_solver2d_contact_sleeping(&node->_manifold, &world->_input)) {
-   node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
-   oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
-   return;
- 	}
- }
- 
- /* narrowphase */
- oxb_manifold2d m;
- oxb_memory_set(&m, 0x00, sizeof(oxb_manifold2d));
 
- bool result = oxb_manifold2d_object_vs_object[a._flags][b._flags](&m, &a, &b);
- if(!result)
-  return;
 
- 
- if(node == NULL) {
-  m._flags |= OXB_MANIFOLD2D_QUERIED;
-  oxb_solver2d_contact_prepare(&m, &world->_input);
-  oxb_contacthash2d_insert(&world->_contacts, &m);
- } else {
-  node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
-  oxb_manifold2d_combine(&node->_manifold, &m);
-  oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
- }
+  bool reset_frame = world->_island_frame == 0;
+  bool both_dynamic = ha._type == hb._type && ha._type == OXB_POOL2D_TYPE_DYNAMIC_2D;
 
- /* DSU merging */
- if(both_dynamic) {
-  bool resting_a = (obj_a->_flags & OXB_FLAG_REST_2D) != 0;
-  bool resting_b = (obj_b->_flags & OXB_FLAG_REST_2D) != 0;
-  if(oxb_pool_id_isnull(obj_a->_island_id)) {
-   obj_a->_island_id = oxb_island2d_acquire(&world->_island, resting_a, obj_a->_allocation);
-  }
-  if(oxb_pool_id_isnull(obj_b->_island_id)) {
-   obj_b->_island_id = oxb_island2d_acquire(&world->_island, resting_b, obj_b->_allocation);
-  }
-  oxb_island2d_merge(&world->_island, obj_a->_island_id, obj_b->_island_id);
-  oxb_container_id group_id = oxb_island2d_groupid(&world->_island, obj_a->_island_id);
-  oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
-  group->_sleeping &= resting_a;
-  group->_sleeping &= resting_b;
+  oxb_dynamic2d *obj_a = NULL;
+  oxb_dynamic2d *obj_b = NULL;
+
+  if(both_dynamic) {
+   obj_a = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, ha);
+   obj_b = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, hb);
+   if((obj_a->_flags & OXB_FLAG_SLEEP_2D) && (obj_b->_flags & OXB_FLAG_SLEEP_2D) && !reset_frame && node != NULL) {
+    oxb_pool_id a_island_id = oxb_island2d_find(&world->_island, obj_a->_island_id);
+    oxb_pool_id b_island_id = oxb_island2d_find(&world->_island, obj_b->_island_id);
   
-  /* it updates the partition */
-  oxb_dynamic2d_updatesleep(obj_a, world);
-  oxb_dynamic2d_updatesleep(obj_b, world);
- }
+    bool is_equal_island = oxb_pool_id_isequal(a_island_id, b_island_id);
+
+    if(is_equal_island && oxb_island2d_sleeping(&world->_island, a_island_id)) {
+     node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
+     oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
+     return;
+    }
+   }
+  } else if(node != NULL) {
+ 	 if(oxb_solver2d_contact_sleeping(&node->_manifold, &world->_input)) {
+    node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
+    oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
+    return;
+  	}
+  }
  
+  /* narrowphase */
+  oxb_manifold2d m;
+  oxb_memory_set(&m, 0x00, sizeof(oxb_manifold2d));
+
+  bool result = oxb_manifold2d_object_vs_object[a._flags][b._flags](&m, &a, &b);
+  if(!result)
+   return;
+
+
+  /* DSU merging */
+  if(both_dynamic) {
+   bool resting_a = (obj_a->_flags & OXB_FLAG_REST_2D) != 0;
+   bool resting_b = (obj_b->_flags & OXB_FLAG_REST_2D) != 0;
+   if(oxb_pool_id_isnull(obj_a->_island_id)) {
+    obj_a->_island_id = oxb_island2d_acquire(&world->_island, resting_a, obj_a->_allocation);
+   }
+   if(oxb_pool_id_isnull(obj_b->_island_id)) {
+    obj_b->_island_id = oxb_island2d_acquire(&world->_island, resting_b, obj_b->_allocation);
+   }
+   oxb_island2d_merge(&world->_island, obj_a->_island_id, obj_b->_island_id);
+   oxb_container_id group_id = oxb_island2d_groupid(&world->_island, obj_a->_island_id);
+   oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
+   group->_sleeping &= resting_a;
+   group->_sleeping &= resting_b;
+
+   oxb_dynamic2d_updatesleep(obj_a, world);
+   oxb_dynamic2d_updatesleep(obj_b, world);
+  } else {
+   if(ha._type == OXB_POOL2D_TYPE_DYNAMIC_2D) {
+    obj_a = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, ha);
+    oxb_dynamic2d_updatesleep(obj_a, world);
+   }
+   if(hb._type == OXB_POOL2D_TYPE_DYNAMIC_2D) {
+    obj_b = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, hb);
+    oxb_dynamic2d_updatesleep(obj_b, world);
+   }
+  }
+ 
+ 
+ 
+  if(node == NULL) {
+   m._flags |= OXB_MANIFOLD2D_QUERIED;
+   oxb_solver2d_contact_prepare(&m, &world->_input);
+   oxb_contacthash2d_insert(&world->_contacts, &m);
+  } else {
+   node->_manifold._flags |= OXB_MANIFOLD2D_QUERIED;
+   oxb_manifold2d_combine(&node->_manifold, &m);
+   oxb_solver2d_contact_prepare(&node->_manifold, &world->_input);
+  }
+ 
+ } /*non-sensor*/
+
 }
 
 
@@ -206,9 +314,31 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
  bool reset_frame = world->_island_frame == 0;
  if(reset_frame) {
-  world->_island_frame = 0;
   oxb_island2d_reset(&world->_island);
  }
+
+ /* reset sensor event state, and remove stale */
+ for(size_t i = 0; i < world->_sensor_events._pool._size;) {
+  oxb_sensorhash2d_node *node = ((oxb_sensorhash2d_node*)world->_sensor_events._pool._bytes) + i;
+  if(node->_event._queried) {
+   node->_event._queried = false;
+   i++;
+  } else {
+   oxb_sensorhash2d_remove(&world->_sensor_events, node);
+  }
+ }
+
+ /* partition */
+ manifold_partition(world);
+ {
+ if(world->_manifold_stale) {
+  oxb_contacthash2d_node *node = ((oxb_contacthash2d_node*)world->_contacts._pool._bytes) + (world->_contacts._pool._size - 1);
+  if((node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) == 0)
+   oxb_contacthash2d_remove(&world->_contacts, node);
+  world->_manifold_stale = false;
+ }
+ }
+
 
  
  {/* solver*/
@@ -223,17 +353,6 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   oxb_joint2d_solve(joint, &world->_input);
  }
 
- 
- /* pre solve, but with single pass and many process. */
- manifold_partition(world);
- {
- if(world->_manifold_stale) {
-  oxb_contacthash2d_node *node = ((oxb_contacthash2d_node*)world->_contacts._pool._bytes) + (world->_contacts._pool._size - 1);
-  if((node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) == 0)
-   oxb_contacthash2d_remove(&world->_contacts, node);
-  world->_manifold_stale = false;
- }
- }
 
 
  {
@@ -264,7 +383,7 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
  {
   size_t current_size = world->_manifold_partition[32];
   if(current_size > 0)
-   oxb_solver2d_contact_solve_iterate(world->_contacts._pool._bytes, current_offset, current_offset + current_size, &world->_input);
+   oxb_solver2d_contact_solve_iterate_solo(world->_contacts._pool._bytes, current_offset, current_offset + current_size, &world->_input);
  }
  }
 
@@ -331,7 +450,9 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   }
  } /* if reset_frame */
 
- 
+
+
+
  }
  
  
@@ -377,7 +498,7 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
  {
   size_t current_size = world->_manifold_partition[32];
   if(current_size > 0)
-   oxb_solver2d_contact_solve_iterate(world->_contacts._pool._bytes, current_offset, current_offset + current_size, &world->_input);
+   oxb_solver2d_contact_solve_iterate_solo(world->_contacts._pool._bytes, current_offset, current_offset + current_size, &world->_input);
  }
  }
  
@@ -390,8 +511,8 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   oxb_dynamic2d_integrate_iterate(dynamic_body, 0, dynamic_len, world, divided_dt);
  }
 
- } /* iteration */
 
+ } /* iteration */
 
 
  /* separate awake and sleeping bodies */
@@ -405,7 +526,6 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   oxb_bvh2d_mediansplit(&world->_bvh2d, &world->_pool2d);
 
  oxb_bvh2d_traversepairs(&world->_bvh2d, broadphase_query, world);
-
 
  world->_island_frame = (world->_island_frame + 1) % 128;
 }
@@ -458,10 +578,11 @@ oxb_world2d* oxb_world2d_create(const oxb_world2d_info *oxb_restrict const info)
  };
  oxb_pool2d_create(&world->_pool2d, &world->_allocator, initial_reserves);
  
- oxb_contacthash2d_create(&world->_contacts, &world->_allocator, info->_contacthash2d._buckets_reserve);
+ oxb_contacthash2d_create(&world->_contacts, &world->_allocator, info->_contacthash2d._manifold_buckets_reserve);
  oxb_bvh2d_create(&world->_bvh2d, &world->_allocator, info->_bvh2d._node_reserve, info->_bvh2d._bump_reserve, info->_bvh2d._fat_margin);
  oxb_island2d_create(&world->_island, &world->_allocator, 5, 5);
  
+ oxb_sensorhash2d_create(&world->_sensor_events, &world->_allocator, info->_contacthash2d._sensor_buckets_reserve);
  world->_pool2d._world = (void*)world;
  return world;
 }
@@ -472,6 +593,8 @@ void oxb_world2d_destroy(oxb_world2d *oxb_restrict const world) {
  oxb_contacthash2d_destroy(&world->_contacts);
  oxb_pool2d_destroy(&world->_pool2d);
  oxb_island2d_destroy(&world->_island);
+ oxb_sensorhash2d_destroy(&world->_sensor_events);
+
  if(world->_worker_count > 0)
   oxb_aligned_free(&world->_allocator, world->_fences);
  

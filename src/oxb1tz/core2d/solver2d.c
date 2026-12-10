@@ -425,12 +425,11 @@ void oxb_solver2d_contact_prepare(oxb_manifold2d *oxb_restrict const m, const ox
 /*
  oxb_world2d *world = (oxb_world2d*)input->_ctx;
 */
+ 
  if(color >= 32) {
   m->_flags |= OXB_MANIFOLD2D_SOLO;
-  color_bit = 0;
-    
+  color_bit = 0;   
  } else {
-  
   m->_flags |= (uint8_t)(color & OXB_MANIFOLD2D_COLOR);
   color_bit = 1u << color;
   obj[0]._color |= color_bit;
@@ -683,18 +682,53 @@ void oxb_solver2d_contact_solve_iterate(void *oxb_restrict const ptr, const size
  oxb_contacthash2d_node *nodes = (oxb_contacthash2d_node*)ptr;
 
  size_t i = begin;
- for(; (i + 4) <= end; i += 4) {
-  oxb_manifold2d *manifolds[4];
-  manifolds[0] = &nodes[i + 0]._manifold;
-  manifolds[1] = &nodes[i + 1]._manifold;
-  manifolds[2] = &nodes[i + 2]._manifold;
-  manifolds[3] = &nodes[i + 3]._manifold;
-  oxb_solver2d_contact_solve4(manifolds, &world->_pool2d, &world->_input);
+ for(; (i + 8) <= end; i += 8) {
+  {
+   oxb_manifold2d *manifolds[4];
+   manifolds[0] = &nodes[i + 0]._manifold;
+   manifolds[1] = &nodes[i + 1]._manifold;
+   manifolds[2] = &nodes[i + 2]._manifold;
+   manifolds[3] = &nodes[i + 3]._manifold;
+   oxb_solver2d_contact_solve4(manifolds, &world->_pool2d, &world->_input);
+  }
+  {
+   oxb_manifold2d *manifolds[4];
+   manifolds[0] = &nodes[i + 4]._manifold;
+   manifolds[1] = &nodes[i + 5]._manifold;
+   manifolds[2] = &nodes[i + 6]._manifold;
+   manifolds[3] = &nodes[i + 7]._manifold;
+   oxb_solver2d_contact_solve4(manifolds, &world->_pool2d, &world->_input);
+  }
  }
  for(; i < end; i++) {
   oxb_solver2d_contact_solve(&nodes[i]._manifold, &world->_pool2d, &world->_input);
  }
 }
+
+
+
+void oxb_solver2d_contact_solve_iterate_solo(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input) {
+ oxb_world2d *world = input->_ctx;
+ oxb_contacthash2d_node *nodes = (oxb_contacthash2d_node*)ptr;
+ /* non parallel and safe for solo objects */
+ size_t i = begin;
+ for(; (i + 8) <= end; i += 8) {
+  oxb_solver2d_contact_solve(&nodes[i + 0]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 1]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 2]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 3]._manifold, &world->_pool2d, &world->_input);
+
+  oxb_solver2d_contact_solve(&nodes[i + 4]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 5]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 6]._manifold, &world->_pool2d, &world->_input);
+  oxb_solver2d_contact_solve(&nodes[i + 7]._manifold, &world->_pool2d, &world->_input); 
+ }
+ for(; i < end; i++) {
+  oxb_solver2d_contact_solve(&nodes[i]._manifold, &world->_pool2d, &world->_input);
+ }
+}
+
+
 
 
 
