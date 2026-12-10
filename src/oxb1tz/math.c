@@ -11,6 +11,7 @@
  Robert Jenkins' 32 bit integer hash function
  src : https://gist.github.com/badboy/6267743
 */
+/*
 oxb_const uint32_t oxb_hash(uint32_t a) {
  a = (a + 0x7ed55d16) + (a << 12);
  a = (a ^ 0xc761c23c) ^ (a >> 19);
@@ -20,6 +21,20 @@ oxb_const uint32_t oxb_hash(uint32_t a) {
  a = (a ^ 0xb55a4f09) ^ (a >> 16);
  return a;
 }
+*/
+
+/*
+ https://stackoverflow.com/questions/664014/what-integer-hash-function-are-good-that-accepts-an-integer-hash-key
+ slightly modified version 
+*/
+oxb_const uint32_t oxb_hash(uint32_t x) {
+ x = ((x >> 7) ^ x) * 0x45d9f3bu;
+ x = ((x >> 13) ^ x) * 0x45d9f3bu;
+ x = (x >> 16) ^ x;
+ return x;
+}
+
+
 
 /*
  next multiple of
