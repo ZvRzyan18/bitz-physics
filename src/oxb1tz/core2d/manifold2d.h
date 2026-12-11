@@ -3,10 +3,9 @@
 
 #include "oxb1tz/core2d/object2d.h"
 
-#define OXB_MANIFOLD2D_QUERIED 0b10000000
-#define OXB_MANIFOLD2D_SOLO    0b01000000
-#define OXB_MANIFOLD2D_COLOR   0b00011111
-#define OXB_MANIFOLD2D_SENSOR  0b00100000
+#define OXB_MANIFOLD2D_QUERIED  0b01000000
+#define OXB_MANIFOLD2D_SOLO     0b00100000
+#define OXB_MANIFOLD2D_COLOR    0b00011111
 
 /*
  feature pair of contact id.
@@ -42,8 +41,8 @@ typedef struct {
  oxb_contact2d _contacts[2];
  oxb_handle    _a;
  oxb_handle    _b;
- uint8_t       _contact_count;
  uint8_t       _flags;
+ uint8_t       _contact_count;
 } oxb_manifold2d;
 
 typedef bool (*manifold2d_contact_func)(oxb_manifold2d *oxb_restrict const out, const oxb_collider2d *oxb_restrict const a, const oxb_collider2d *oxb_restrict const b);

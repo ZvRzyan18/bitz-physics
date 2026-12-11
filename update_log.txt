@@ -1,4 +1,16 @@
+# version 0.2.0
+
+• fix shape bug
+
+• fix solo/non-colored contacts use sequencial instead of SIMD 
+
+• optimize partition loop
+
+• add working sensor 
+
 # version 0.1.2
+
+• optimize hash function
 
 • use partition based iteration instead of solver queue and island link list
 

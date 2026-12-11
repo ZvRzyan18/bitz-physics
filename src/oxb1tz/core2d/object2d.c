@@ -56,9 +56,11 @@ void oxb_dynamic2d_init(oxb_dynamic2d *oxb_restrict const body, const oxb_object
  body->_friction = info->_type._dynamic_body._friction;
  body->_restitution = info->_type._dynamic_body._restitution;
 
+ body->_user_data = info->_user_data;
+ 
  body->_flags = (uint16_t)info->_flags & (OXB_SHAPE_MASK_2D | OXB_FLAG_MASK_2D);
-
  body->_island_id = OXB_POOL_NULL_ID;
+ 
  /* calculate mass, inertia and copy shape data */
  uint8_t shape_type = body->_flags & OXB_SHAPE_MASK_2D;
  switch(shape_type) {
@@ -69,7 +71,11 @@ void oxb_dynamic2d_init(oxb_dynamic2d *oxb_restrict const body, const oxb_object
    float my = body->_shape._box._half_size._arr[1] + body->_shape._box._half_size._arr[1];
    float mass = mx * my * info->_type._dynamic_body._density;
    body->_inv_mass = 1.0f / mass;
-   body->_inv_rotational_inertia = 1.0f / (mass * (mx * mx + my * my) / 12.0f);
+   
+   float inertia = (mass * (mx * mx + my * my) / 12.0f);
+   body->_inv_rotational_inertia = 1.0f / inertia;
+   assert(mass > 0.0f);
+   assert(inertia > 0.0f);
   }
   break;
   case OXB_SHAPE_CIRCLE_2D:
@@ -81,6 +87,8 @@ void oxb_dynamic2d_init(oxb_dynamic2d *oxb_restrict const body, const oxb_object
    
    float inertia = 0.5f * mass * body->_shape._circle._radius * body->_shape._circle._radius;
    body->_inv_rotational_inertia = 1.0f / inertia;
+   assert(mass > 0.0f);
+   assert(inertia > 0.0f);
   }
   break;
   default :
@@ -278,6 +286,7 @@ void oxb_dynamic2d_wake(oxb_dynamic2d *oxb_restrict const body, void *w) {
  }
 }
 
+
 void oxb_dynamic2d_forcewake(oxb_dynamic2d *oxb_restrict const body, void *w) {
  oxb_world2d *world = (oxb_world2d*)w;
 
@@ -338,6 +347,7 @@ void oxb_kinematic2d_init(oxb_kinematic2d *oxb_restrict const body, const oxb_ob
  body->_friction = info->_type._kinematic_body._friction;
  body->_restitution = info->_type._kinematic_body._restitution;
 
+ body->_user_data = info->_user_data;
  
  body->_flags = info->_flags & (OXB_SHAPE_MASK_2D | OXB_FLAG_MASK_2D);
  body->_priority = info->_type._kinematic_body._priority;
@@ -352,7 +362,7 @@ void oxb_kinematic2d_init(oxb_kinematic2d *oxb_restrict const body, const oxb_ob
   break;
   case OXB_SHAPE_CIRCLE_2D:
   {
-   body->_shape._circle._radius = info->_type._dynamic_body._shape._circle._radius;
+   body->_shape._circle._radius = info->_type._kinematic_body._shape._circle._radius;
   }
   break;
   default:
@@ -363,7 +373,9 @@ void oxb_kinematic2d_init(oxb_kinematic2d *oxb_restrict const body, const oxb_ob
 }
 
 
-void oxb_kinematic2d_integrate(oxb_kinematic2d *oxb_restrict const body, const float dt) {
+void oxb_kinematic2d_integrate(oxb_kinematic2d *oxb_restrict const body, void *w, const float dt) {
+ oxb_world2d *world = (oxb_world2d*)w;
+ 
  body->_color_bits = 0;
  oxb_vec2 dt_vec = oxb_vec2_splat(dt);
  oxb_vec2 position = oxb_vec2_load(body->_position._arr);
@@ -379,7 +391,7 @@ void oxb_kinematic2d_integrate(oxb_kinematic2d *oxb_restrict const body, const f
   
  velocity = oxb_vec2_mul(velocity, linear_damping);
  omega *= angular_damping;
- omega = oxb_max(oxb_min(omega, 2.6f), -2.6f);
+ omega = oxb_max(oxb_min(omega, world->_max_omega), -world->_max_omega);
 
 
  /* lock the position and rotation */
@@ -438,6 +450,8 @@ void oxb_static2d_init(oxb_static2d *oxb_restrict const body, const oxb_object2d
  body->_friction = info->_type._static_body._friction;
  body->_restitution = info->_type._static_body._restitution;
 
+ body->_user_data = info->_user_data;
+ 
  body->_flags = info->_flags & OXB_SHAPE_MASK_2D;
  uint8_t shape_type = body->_flags;
  switch(shape_type) {
@@ -448,7 +462,7 @@ void oxb_static2d_init(oxb_static2d *oxb_restrict const body, const oxb_object2d
   break;
   case OXB_SHAPE_CIRCLE_2D:
   {
-   body->_shape._circle._radius = info->_type._dynamic_body._shape._circle._radius;
+   body->_shape._circle._radius = info->_type._static_body._shape._circle._radius;
   }
   break;
   default:
@@ -468,5 +482,47 @@ void oxb_static2d_collider(oxb_collider2d *oxb_restrict const collider, const ox
  collider->_flags = body->_flags;
 }
 
+
+
+/**********************************************
+*                   sensor
+**********************************************/
+
+void oxb_sensor2d_init(oxb_sensor2d *oxb_restrict const sensor, const oxb_object2d_info *oxb_restrict const info) {
+ oxb_memory_set(sensor, 0, sizeof(oxb_sensor2d));
+ oxb_vec2_store(sensor->_position._arr, info->_type._sensor._position);
+ oxb_vec2_store(sensor->_rotation._arr, info->_type._sensor._rotation);
+
+ sensor->_user_data = info->_user_data;
+ 
+ sensor->_flags = info->_flags & OXB_SHAPE_MASK_2D;
+ uint8_t shape_type = sensor->_flags;
+ switch(shape_type) {
+  case OXB_SHAPE_BOX_2D:
+  {
+   oxb_vec2_store(sensor->_shape._box._half_size._arr, info->_type._sensor._shape._box._half_size);
+  }
+  break;
+  case OXB_SHAPE_CIRCLE_2D:
+  {
+   sensor->_shape._circle._radius = info->_type._sensor._shape._circle._radius;
+  }
+  break;
+  default:
+   assert(0);
+   oxb_unreachable();
+ }
+ sensor->_aabb = update_aabb(sensor->_shape, info->_type._sensor._position, info->_type._sensor._rotation, shape_type);
+}
+
+
+void oxb_sensor2d_collider(oxb_collider2d *oxb_restrict const collider, const oxb_sensor2d *oxb_restrict const sensor) {
+ collider->_shape = sensor->_shape;
+ collider->_aabb = sensor->_aabb;
+ collider->_allocation = sensor->_allocation;
+ collider->_position = sensor->_position;
+ collider->_rotation = sensor->_rotation;
+ collider->_flags = sensor->_flags;
+}
 
 

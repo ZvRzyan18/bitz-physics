@@ -214,6 +214,7 @@ oxb_hot static void oxb_mouse2d_solve(oxb_joint2d *oxb_restrict const joint, con
 
 
 void oxb_joint2d_init(oxb_joint2d *oxb_restrict const joint, const oxb_object2d_info *oxb_restrict const info) {
+ joint->_user_data = info->_user_data;
  switch(info->_flags & OXB_JOINT_MASK_2D) {
   case OXB_JOINT_MOUSE_2D:
    oxb_mouse2d_init(joint, info);

@@ -17,7 +17,8 @@ struct oxb_world2d {
  oxb_bvh2d          _bvh2d;
  oxb_solver2d_input _input;
  oxb_island2d       _island;
-  
+ oxb_sensorhash2d   _sensor_events;
+ 
  oxb_vec2           _gravity;
 
  oxb_core2d_enqueue _worker_enqueue;
@@ -36,6 +37,7 @@ struct oxb_world2d {
  size_t             _dynamic_sleeping_size;
  bool               _trigger_partition;
 
+ /* manifold partition */
  size_t             _manifold_partition[35];
  bool               _manifold_stale;
 

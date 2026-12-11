@@ -17,7 +17,7 @@ void oxb_pool2d_create(oxb_pool2d *oxb_restrict const pool, oxb_allocator *oxb_r
  oxb_container_create(&pool->_containers[0], alloc, sizeof(oxb_dynamic2d), initial_reserves[0]);
  oxb_container_create(&pool->_containers[1], alloc, sizeof(oxb_kinematic2d), initial_reserves[1]);
  oxb_container_create(&pool->_containers[2], alloc, sizeof(oxb_static2d), initial_reserves[2]);
-
+ oxb_container_create(&pool->_containers[3], alloc, sizeof(oxb_sensor2d), initial_reserves[3]);
  oxb_container_create(&pool->_containers[4], alloc, sizeof(oxb_joint2d), initial_reserves[4]);
 }
 
@@ -25,7 +25,7 @@ void oxb_pool2d_destroy(oxb_pool2d *oxb_restrict const pool) {
  oxb_container_destroy(&pool->_containers[0]);
  oxb_container_destroy(&pool->_containers[1]);
  oxb_container_destroy(&pool->_containers[2]);
- 
+ oxb_container_destroy(&pool->_containers[3]);
  oxb_container_destroy(&pool->_containers[4]);
 }
 
@@ -188,6 +188,7 @@ void oxb_pool2d_getdata(oxb_pool2d *oxb_restrict const pool, oxb_object2d_data *
   	lookup._val = id._id;
   	oxb_dynamic2d *body = (oxb_dynamic2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_DYNAMIC_2D], lookup);
   	
+  	dat->_user_data = body->_user_data;
   	dat->_type._dynamic._position = oxb_vec2_load(body->_position._arr);
   	dat->_type._dynamic._rotation = oxb_vec2_load(body->_rotation._arr);
   	dat->_type._dynamic._velocity = oxb_vec2_load(body->_velocity._arr);
@@ -203,6 +204,7 @@ void oxb_pool2d_getdata(oxb_pool2d *oxb_restrict const pool, oxb_object2d_data *
   	lookup._val = id._id;
   	oxb_kinematic2d *body = (oxb_kinematic2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_KINEMATIC_2D], lookup);
   	
+  	dat->_user_data = body->_user_data;
   	dat->_type._kinematic._position = oxb_vec2_load(body->_position._arr);
   	dat->_type._kinematic._rotation = oxb_vec2_load(body->_rotation._arr);
   	dat->_type._kinematic._velocity = oxb_vec2_load(body->_velocity._arr);
@@ -216,6 +218,7 @@ void oxb_pool2d_getdata(oxb_pool2d *oxb_restrict const pool, oxb_object2d_data *
   	lookup._val = id._id;
   	oxb_static2d *body = (oxb_static2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_STATIC_2D], lookup);
   	
+  	dat->_user_data = body->_user_data;
   	dat->_type._static._position = oxb_vec2_load(body->_position._arr);
   	dat->_type._static._rotation = oxb_vec2_load(body->_rotation._arr);
   }
@@ -225,6 +228,8 @@ void oxb_pool2d_getdata(oxb_pool2d *oxb_restrict const pool, oxb_object2d_data *
   	oxb_container_id lookup;
   	lookup._val = id._id;
   	oxb_joint2d *joint = (oxb_joint2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_JOINT_2D], lookup);
+  	
+  	dat->_user_data = joint->_user_data;
   	switch(joint->_flags & OXB_JOINT_MASK_2D) {
   	 case OXB_JOINT_MOUSE_2D:
   	  dat->_type._mouse._anchor = oxb_vec2_load(joint->_type._mouse._anchor._arr);

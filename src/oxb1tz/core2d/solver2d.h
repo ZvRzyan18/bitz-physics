@@ -22,5 +22,7 @@ void oxb_solver2d_contact_presolve(oxb_manifold2d *oxb_restrict const m, const o
 void oxb_solver2d_contact_presolve_iterate(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input);
 void oxb_solver2d_contact_solve_iterate(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input);
 
+void oxb_solver2d_contact_solve_iterate_solo(void *oxb_restrict const ptr, const size_t begin, const size_t end, const oxb_solver2d_input *oxb_restrict const input);
+
 #endif
 

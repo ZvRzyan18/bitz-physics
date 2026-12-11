@@ -6,7 +6,8 @@
 
 
 typedef struct {
- uint8_t _flags;
+ uint64_t _user_data;
+ uint8_t  _flags;
  union {
   
   struct {
