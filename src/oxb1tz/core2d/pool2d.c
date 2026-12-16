@@ -71,6 +71,12 @@ oxb_handle oxb_pool2d_acquire(oxb_pool2d *oxb_restrict const pool, const oxb_obj
   	static_body->_bvh_id = oxb_bvh2d_insert(bvh, static_body->_aabb, handle);
   }
   break;
+  case OXB_POOL2D_TYPE_SENSOR_2D:
+  {
+  	oxb_sensor2d *sensor = (oxb_sensor2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_SENSOR_2D], container_id);
+  	oxb_sensor2d_init(sensor, info);
+  }
+  break;
   case OXB_POOL2D_TYPE_JOINT_2D:
   {
   	oxb_joint2d *joint = (oxb_joint2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_JOINT_2D], container_id);
@@ -165,6 +171,10 @@ void oxb_pool2d_release(oxb_pool2d *oxb_restrict const pool, const oxb_handle id
    }
  
  
+  }
+  break;
+  case OXB_POOL2D_TYPE_SENSOR_2D:
+  {
   }
   break;
   case OXB_POOL2D_TYPE_JOINT_2D:
