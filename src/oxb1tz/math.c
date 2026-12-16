@@ -24,13 +24,14 @@ oxb_const uint32_t oxb_hash(uint32_t a) {
 */
 
 /*
- https://stackoverflow.com/questions/664014/what-integer-hash-function-are-good-that-accepts-an-integer-hash-key
- slightly modified version 
+ a new splitmix 64 based hash
 */
-oxb_const uint32_t oxb_hash(uint32_t x) {
- x = ((x >> 7) ^ x) * 0x45d9f3bu;
- x = ((x >> 13) ^ x) * 0x45d9f3bu;
- x = (x >> 16) ^ x;
+oxb_const uint64_t oxb_hash(uint64_t x) {
+ x ^= x >> 30;
+ x *= 0xBF58476D1CE4E5B9ULL;
+ x ^= x >> 27;
+ x *= 0x94D049BB133111EBULL;
+ x ^= x >> 31;
  return x;
 }
 

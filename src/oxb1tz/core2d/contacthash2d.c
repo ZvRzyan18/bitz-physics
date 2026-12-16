@@ -12,31 +12,18 @@
  hash_combine(b, a)
 */
 /*
-oxb_hot oxb_noinline static uint32_t hash_combine(oxb_handle a, oxb_handle b) { 
- bool sswap = a._type < b._type || (a._type == b._type && a._id < b._id);
- if(sswap) {
-  oxb_handle tmp = b;
-  b = a;
-  a = tmp;
- }
- uint32_t out = 0x316312AC;
- out = oxb_hash(out ^ a._type);
- out = oxb_hash(out ^ b._type);
- out = oxb_hash(out ^ a._id);
- out = oxb_hash(out ^ b._id);
- return out;
-}
+ better statistical result
 */
 oxb_hot oxb_noinline static uint32_t hash_combine(oxb_handle a, oxb_handle b) { 
- bool sswap = a._type < b._type || (a._type == b._type && a._id < b._id);
- if(sswap) {
-  oxb_handle tmp = b;
-  b = a;
-  a = tmp;
+ uint64_t x = ((uint64_t)a._id << 8) | a._type;
+ uint64_t y = ((uint64_t)b._id << 8) | b._type;
+ if(x > y) {
+  uint64_t tmp = x;
+  x = y;
+  y = tmp;
  }
- uint32_t x = a._id ^ a._type;
- uint32_t y = b._id ^ b._type;
- return oxb_hash(x ^ oxb_hash(y));
+ uint64_t h = oxb_hash((x << 24) | y);
+ return (uint32_t)(h ^ (h >> 32));
 }
 
 

@@ -38,7 +38,7 @@ void oxb_pool2d_addforce(oxb_pool2d *oxb_restrict const pool, const oxb_handle i
 void oxb_pool2d_addtorque(oxb_pool2d *oxb_restrict const pool, const oxb_handle id, const float v);
 
 oxb_inline void* oxb_pool2d_get(oxb_pool2d *oxb_restrict const pool, const oxb_handle id) {
- assert(id._type < 3);
+ assert(id._type < 5);
  oxb_container_id container_id;
  container_id._val = id._id;
  return oxb_container_get(&pool->_containers[id._type], container_id);
@@ -57,6 +57,9 @@ oxb_inline void oxb_pool2d_collider(oxb_pool2d *oxb_restrict const pool, oxb_col
   case OXB_POOL2D_TYPE_STATIC_2D:
    oxb_static2d_collider(coll, (oxb_static2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_STATIC_2D], lookup));
   break;
+  case OXB_POOL2D_TYPE_SENSOR_2D:
+   oxb_sensor2d_collider(coll, (oxb_sensor2d*)oxb_container_get(&pool->_containers[OXB_POOL2D_TYPE_SENSOR_2D], lookup));
+  break;  
   default:
    assert(0);
    oxb_unreachable();
