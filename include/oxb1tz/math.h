@@ -133,7 +133,7 @@ oxb_inline float oxb_floor(const float x) {
  return (float)((x < 0.0f && x != (float)i) ? i - 1 : i);
 }
 
-oxb_const uint32_t oxb_hash(uint32_t a);
+oxb_const uint64_t oxb_hash(uint64_t a);
 oxb_const uintptr_t oxb_alignto(const uintptr_t x, const size_t alignment);
 oxb_const uint32_t oxb_nextp2(const uint32_t x);
 
