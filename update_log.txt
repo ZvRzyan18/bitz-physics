@@ -1,5 +1,7 @@
 # version 0.2.0
 
+• better hash function statistical result
+
 • fix shape bug
 
 • fix solo/non-colored contacts use sequencial instead of SIMD 
