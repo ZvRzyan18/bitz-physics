@@ -299,6 +299,10 @@ bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, const o
   {
   	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, m->_a);
    sleeping &= (obj->_flags & OXB_FLAG_SLEEP_2D) != 0;
+   
+   oxb_container_id group_id = oxb_island2d_groupid(&world->_island, obj->_island_id);
+   oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
+   sleeping &= group->_sleeping;
   }
   break;
  }
@@ -308,6 +312,10 @@ bool oxb_solver2d_contact_sleeping(oxb_manifold2d *oxb_restrict const m, const o
   {
   	oxb_dynamic2d *obj = (oxb_dynamic2d*)oxb_pool2d_get(&world->_pool2d, m->_b);
    sleeping &= (obj->_flags & OXB_FLAG_SLEEP_2D) != 0;
+
+   oxb_container_id group_id = oxb_island2d_groupid(&world->_island, obj->_island_id);
+   oxb_island2d_group *group = oxb_container_get(&world->_island._group_container, group_id);
+   sleeping &= group->_sleeping;
   }
   break;
  }
