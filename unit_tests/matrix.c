@@ -68,7 +68,7 @@ static void mat2x2_test() {
  const float epsilon = 1e-2f;
  const float min_range = -100.0f;
  const float max_range =  100.0f;
- const int loop_repeat = 10;
+ const int loop_repeat = 100;
 
  printf("--transpose test\n");
  fflush(stdout);
@@ -198,7 +198,7 @@ static void mat3x3_test() {
  const float epsilon = 1e-2f;
  const float min_range = -100.0f;
  const float max_range =  100.0f;
- const int loop_repeat = 10;
+ const int loop_repeat = 100;
  
  printf("--transpose test\n");
  fflush(stdout);

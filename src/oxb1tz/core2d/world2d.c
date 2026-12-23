@@ -13,9 +13,6 @@ static size_t get_manifold_bucket(oxb_contacthash2d_node *oxb_restrict const nod
   world->_manifold_stale = true;
   return 34;
  }
- /*
-  NOTE : never use bit flag, it must be updated
- */
  if(oxb_solver2d_contact_sleeping(&node->_manifold, &world->_input))
   return 33;
  if(node->_manifold._flags & OXB_MANIFOLD2D_SOLO)
@@ -292,6 +289,7 @@ oxb_noinline static void broadphase_query(oxb_handle ha, oxb_handle hb, void *w)
 
 
 
+
 oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const world, const float dt) {
  float divided_dt = dt / (float)world->_substeps;
 
@@ -312,6 +310,27 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 	world->_input._ctx = (void*)world;
 
 
+ 
+ /* collision broadphase */
+ if(oxb_bvh2d_shouldrebuild(&world->_bvh2d, 5)) 
+  oxb_bvh2d_mediansplit(&world->_bvh2d, &world->_pool2d);
+
+ oxb_bvh2d_traversepairs(&world->_bvh2d, broadphase_query, world);
+
+ /* manifold color + active state partition */
+ manifold_partition(world);
+ {
+ if(world->_manifold_stale) {
+  oxb_contacthash2d_node *node = ((oxb_contacthash2d_node*)world->_contacts._pool._bytes) + (world->_contacts._pool._size - 1);
+  if((node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) == 0)
+   oxb_contacthash2d_remove(&world->_contacts, node);
+  world->_manifold_stale = false;
+ }
+ }
+
+
+
+
  bool reset_frame = world->_island_frame == 0;
  if(reset_frame) {
   oxb_island2d_reset(&world->_island);
@@ -328,26 +347,12 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   }
  }
 
- /* partition */
- manifold_partition(world);
- {
- if(world->_manifold_stale) {
-  oxb_contacthash2d_node *node = ((oxb_contacthash2d_node*)world->_contacts._pool._bytes) + (world->_contacts._pool._size - 1);
-  if((node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) == 0)
-   oxb_contacthash2d_remove(&world->_contacts, node);
-  world->_manifold_stale = false;
- }
- }
-
-
  
  {/* solver*/
-
  for(size_t i = 0; i < world->_pool2d._containers[OXB_POOL2D_TYPE_JOINT_2D]._size; i++) {
   oxb_joint2d *joint = ((oxb_joint2d*)world->_pool2d._containers[OXB_POOL2D_TYPE_JOINT_2D]._bytes) + i;
   oxb_joint2d_presolve(joint, &world->_input);
  }
-
  for(size_t i = 0; i < world->_pool2d._containers[OXB_POOL2D_TYPE_JOINT_2D]._size; i++) {
   oxb_joint2d *joint = ((oxb_joint2d*)world->_pool2d._containers[OXB_POOL2D_TYPE_JOINT_2D]._bytes) + i;
   oxb_joint2d_solve(joint, &world->_input);
@@ -392,8 +397,9 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   /* resets the island value value */
   size_t i = 0;
   oxb_container *dynamic_container = &world->_pool2d._containers[OXB_POOL2D_TYPE_DYNAMIC_2D];
-  size_t dynamic_len = dynamic_container->_size;
-
+  size_t dynamic_len = world->_dynamic_active_size;
+  
+  /* process active with integrate */
   for(; (i+4) <= dynamic_len; i+=4) {
    oxb_dynamic2d *dynamic_body = ((oxb_dynamic2d*)dynamic_container->_bytes) + i;
 
@@ -417,6 +423,16 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
    oxb_dynamic2d_integrate(dynamic_body, world, divided_dt);
    oxb_bvh2d_update(&world->_bvh2d, dynamic_body->_bvh_id, dynamic_body->_aabb);
+   bool resting = (dynamic_body->_flags & OXB_FLAG_REST_2D) != 0;
+   dynamic_body->_island_id = oxb_island2d_acquire(&world->_island, resting, dynamic_body->_allocation);
+  }
+  
+  dynamic_len = dynamic_container->_size;
+  
+  /* process sleeping bodies (no integrate) */
+  for(; i < dynamic_len; i++) {
+   oxb_dynamic2d *dynamic_body = ((oxb_dynamic2d*)dynamic_container->_bytes) + i;
+   oxb_dynamic2d_updaterest(dynamic_body, world, dt);
    bool resting = (dynamic_body->_flags & OXB_FLAG_REST_2D) != 0;
    dynamic_body->_island_id = oxb_island2d_acquire(&world->_island, resting, dynamic_body->_allocation);
   }
@@ -450,13 +466,17 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   }
  } /* if reset_frame */
 
+ } /* solver */
 
 
-
+ /* separate awake and sleeping bodies */
+ if(world->_trigger_partition) {
+  active_dynamic_partition(world);
+  world->_trigger_partition = false;
  }
  
- 
- 
+
+
  
  for(size_t iteration = 1; iteration < world->_substeps; iteration++) {
 
@@ -514,18 +534,6 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
  } /* iteration */
 
-
- /* separate awake and sleeping bodies */
- if(world->_trigger_partition) {
-  active_dynamic_partition(world);
-  world->_trigger_partition = false;
- }
- 
- /* collisionphase */
- if(oxb_bvh2d_shouldrebuild(&world->_bvh2d, 5)) 
-  oxb_bvh2d_mediansplit(&world->_bvh2d, &world->_pool2d);
-
- oxb_bvh2d_traversepairs(&world->_bvh2d, broadphase_query, world);
 
  world->_island_frame = (world->_island_frame + 1) % 128;
 }
