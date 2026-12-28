@@ -288,8 +288,6 @@ oxb_noinline static void broadphase_query(oxb_handle ha, oxb_handle hb, void *w)
 }
 
 
-
-
 oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const world, const float dt) {
  float divided_dt = dt / (float)world->_substeps;
 
@@ -315,11 +313,20 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
  if(oxb_bvh2d_shouldrebuild(&world->_bvh2d, 5)) 
   oxb_bvh2d_mediansplit(&world->_bvh2d, &world->_pool2d);
 
+
  oxb_bvh2d_traversepairs(&world->_bvh2d, broadphase_query, world);
 
+
+
+ bool reset_frame = world->_island_frame == 0;
+ if(reset_frame) {
+  oxb_island2d_reset(&world->_island);
+ }
+ 
+ 
  /* manifold color + active state partition */
  manifold_partition(world);
- {
+ if(!reset_frame) {
  if(world->_manifold_stale) {
   oxb_contacthash2d_node *node = ((oxb_contacthash2d_node*)world->_contacts._pool._bytes) + (world->_contacts._pool._size - 1);
   if((node->_manifold._flags & OXB_MANIFOLD2D_QUERIED) == 0)
@@ -329,12 +336,6 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
  }
 
 
-
-
- bool reset_frame = world->_island_frame == 0;
- if(reset_frame) {
-  oxb_island2d_reset(&world->_island);
- }
 
  /* reset sensor event state, and remove stale */
  for(size_t i = 0; i < world->_sensor_events._pool._size;) {
@@ -360,7 +361,7 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
 
 
- {
+ if(!reset_frame) {
  size_t current_offset = 0;
  for(size_t i = 0; i < 32; i++) {
   size_t current_size = world->_manifold_partition[i];
@@ -377,7 +378,7 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
 
  /* parallel solver */
- {
+ if(!reset_frame) {
  size_t current_offset = 0;
  for(size_t i = 0; i < 32; i++) {
   size_t current_size = world->_manifold_partition[i];
@@ -402,27 +403,31 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   /* process active with integrate */
   for(; (i+4) <= dynamic_len; i+=4) {
    oxb_dynamic2d *dynamic_body = ((oxb_dynamic2d*)dynamic_container->_bytes) + i;
-
+/*
    oxb_dynamic2d_updaterest(&dynamic_body[0], world, dt);
    oxb_dynamic2d_updaterest(&dynamic_body[1], world, dt);
    oxb_dynamic2d_updaterest(&dynamic_body[2], world, dt);
    oxb_dynamic2d_updaterest(&dynamic_body[3], world, dt);
 
    oxb_dynamic2d_integrate4(dynamic_body, world, divided_dt);
- 
+ */
    for(size_t j = 0; j < 4; j++) {
+    /*
     oxb_bvh2d_update(&world->_bvh2d, dynamic_body[j]._bvh_id, dynamic_body[j]._aabb);
+    */
     bool resting = (dynamic_body[j]._flags & OXB_FLAG_REST_2D) != 0;
     dynamic_body[j]._island_id = oxb_island2d_acquire(&world->_island, resting, dynamic_body[j]._allocation);
    }
   }
   for(; i < dynamic_len; i++) {
    oxb_dynamic2d *dynamic_body = ((oxb_dynamic2d*)dynamic_container->_bytes) + i;
-
+   
+   /*
    oxb_dynamic2d_updaterest(dynamic_body, world, dt);
 
    oxb_dynamic2d_integrate(dynamic_body, world, divided_dt);
    oxb_bvh2d_update(&world->_bvh2d, dynamic_body->_bvh_id, dynamic_body->_aabb);
+   */
    bool resting = (dynamic_body->_flags & OXB_FLAG_REST_2D) != 0;
    dynamic_body->_island_id = oxb_island2d_acquire(&world->_island, resting, dynamic_body->_allocation);
   }
@@ -432,7 +437,9 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
   /* process sleeping bodies (no integrate) */
   for(; i < dynamic_len; i++) {
    oxb_dynamic2d *dynamic_body = ((oxb_dynamic2d*)dynamic_container->_bytes) + i;
+   /*
    oxb_dynamic2d_updaterest(dynamic_body, world, dt);
+   */
    bool resting = (dynamic_body->_flags & OXB_FLAG_REST_2D) != 0;
    dynamic_body->_island_id = oxb_island2d_acquire(&world->_island, resting, dynamic_body->_allocation);
   }
@@ -470,7 +477,7 @@ oxb_noinline static void single_thread_pipeline(oxb_world2d *oxb_restrict const 
 
 
  /* separate awake and sleeping bodies */
- if(world->_trigger_partition) {
+ if(world->_trigger_partition && !reset_frame) {
   active_dynamic_partition(world);
   world->_trigger_partition = false;
  }
