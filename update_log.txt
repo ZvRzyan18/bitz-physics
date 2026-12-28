@@ -1,5 +1,7 @@
 # version 0.2.0
 
+• offload integration and solver once every island rebuild
+
 • fixed sinking bugs 
 
 • better hash function statistical result
