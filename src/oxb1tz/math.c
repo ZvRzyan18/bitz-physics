@@ -128,6 +128,7 @@ void oxb_sincos(const float theta, float *const oxb_restrict s, float *const oxb
  *s = ((theta < 0.0f) ^ (tx > 0x7FFF)) ? -mx1 : mx1;
 }
 
+
 oxb_pure float oxb_sin(const float theta) { 
  uint16_t tx = 0x3FFF - (uint16_t)(uint32_t)(theta * 10430.378350f);
  int16_t ix = (int16_t)tx;
